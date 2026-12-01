@@ -104,6 +104,18 @@ family_health_history <- family_health_history %>%
     .groups = "drop"
   )
 
+# Mask parental death ages of 90 and over: all of them are reported together as a single "89+" category
+# rather than as separate rows per age. Applied before both the docx and the tidy summary are built.
+mask_age_90_plus <- function(x) {
+  age <- suppressWarnings(as.numeric(as.character(x)))
+  if_else(!is.na(age) & age >= 90, "89+", as.character(x))
+}
+
+# The summaries below read from survey_tables, so the masked table must be written back to it
+family_health_history <- family_health_history %>%
+  mutate(across(any_of(c("father_death_age", "mother_death_age")), mask_age_90_plus))
+survey_tables[["family_health_history"]] <- family_health_history
+
 social_determinants_of_health <- social_determinants_of_health %>%
   group_by(patient_id) %>%
   summarise(
@@ -144,7 +156,8 @@ clean_token <- function(x) {
 summarize_variable <- function(df, variable) {
   n_total <- nrow(df)
   df %>%
-    mutate(.value = clean_token(.data[[variable]])) %>%
+    # Keep the masked "89+" label intact; clean_token would collapse it to "89" and collide with age 89
+    mutate(.value = if_else(.data[[variable]] %in% "89+", "89+", clean_token(.data[[variable]]))) %>%
     count(.value, name = "total") %>%
     mutate(
       question = clean_token(variable),
