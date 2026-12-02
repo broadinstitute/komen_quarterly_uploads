@@ -31,7 +31,9 @@ from constants import (
     MAIN,
     SUB,
     ALL,
-    VIEW_DATA_NOTEBOOK_FILE
+    VIEW_DATA_NOTEBOOK_FILE,
+    MAPPING_CHECK_RAN,
+    MAPPING_CHECK_SKIPPED,
 )
 from csv_schemas import MAIN_ONLY_CSVS
 from models.data_models import DatasetInfo
@@ -64,11 +66,9 @@ MAPPING_FAILURES_FILENAME = "mapping_failures.txt"
 
 # Relative filename recording whether the mapping check actually ran this time. Holds a single
 # word: MAPPING_CHECK_RAN or MAPPING_CHECK_SKIPPED (skipped when every workspace already has all
-# its tables). Declared as a WDL task output so CheckMappingFailures can log which case happened,
-# since an empty MAPPING_FAILURES_FILENAME looks the same either way.
+# its tables). Declared as a WDL task output so CheckMappingFailures (check_mapping_failures.py)
+# can log which case happened, since an empty MAPPING_FAILURES_FILENAME looks the same either way.
 MAPPING_CHECK_STATUS_FILENAME = "mapping_check_status.txt"
-MAPPING_CHECK_RAN = "ran"
-MAPPING_CHECK_SKIPPED = "skipped"
 
 
 def write_mapping_check_status(status: str) -> None:

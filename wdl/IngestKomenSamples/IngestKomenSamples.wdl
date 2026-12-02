@@ -196,41 +196,12 @@ task CheckMappingFailures {
 		String docker_name
 	}
 
-	# Uses Python logging (which writes to stderr) so every outcome shows up in this task's stderr.
+	# check_mapping_failures.py logs (to stderr) whether the mapping check ran or was skipped,
+	# logs each recorded failure, and exits non-zero if there were any.
 	command <<<
-		python - <<'EOF'
-import logging
-import sys
-
-logging.basicConfig(format="%(levelname)s: %(asctime)s : %(message)s", level=logging.INFO)
-
-with open("~{mapping_check_status_file}") as f:
-    status = f.read().strip()
-with open("~{mapping_failures_file}") as f:
-    failures = [line.rstrip("\n") for line in f if line.strip()]
-
-if status == "skipped":
-    logging.warning(
-        "Mapping check was SKIPPED: CreateWorkspacesAndUploadMetadata found every workspace already "
-        "had all its tables, so no onyx/researcher mapping was checked. Passing, but mapping failures "
-        "may still exist. Rerun with force = true to run the mapping check."
-    )
-elif status == "ran":
-    logging.info("Mapping check ran in CreateWorkspacesAndUploadMetadata.")
-else:
-    logging.warning(f"Unexpected mapping check status {status!r} in ~{mapping_check_status_file}")
-
-if failures:
-    logging.error(
-        f"CreateWorkspacesAndUploadMetadata recorded {len(failures)} participant/researcher mapping failure(s):"
-    )
-    for failure in failures:
-        logging.error(failure)
-    sys.exit(1)
-
-if status == "ran":
-    logging.info("No mapping failures recorded.")
-EOF
+		python /app/check_mapping_failures.py \
+			--mapping_failures_file ~{mapping_failures_file} \
+			--mapping_check_status_file ~{mapping_check_status_file}
 	>>>
 
 	runtime {

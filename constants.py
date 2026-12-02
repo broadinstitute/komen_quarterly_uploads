@@ -41,3 +41,8 @@ KOMEN_SUPER_ADMINS_GROUP_EMAIL = "Komen-Super-Admins@firecloud.org"
 MAIN = "main"
 SUB = "sub"
 ALL = "all"
+
+# Values written to mapping_check_status.txt by create_and_upload_metadata_to_workspaces.py and
+# read by check_mapping_failures.py (the CheckMappingFailures WDL task).
+MAPPING_CHECK_RAN = "ran"
+MAPPING_CHECK_SKIPPED = "skipped"

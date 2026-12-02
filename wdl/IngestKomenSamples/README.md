@@ -68,7 +68,7 @@ Instead, the script now records mapping failures to `mapping_failures.txt` (alwa
 
 ### Skipped mapping checks
 
-The mapping check only runs when at least one workspace needs uploading. If every workspace already has all of its expected tables (and `force` is false), the script returns early, so `mapping_failures.txt` is empty even though nothing was checked. To make this visible, the script also writes `mapping_check_status.txt` (`ran` or `skipped`) as a task output. `CheckMappingFailures` reads it and logs to stderr either `Mapping check ran ...` or a WARNING that the check was **skipped**, so an empty failures file is never mistaken for a clean check. Rerun with `force = true` to run the mapping check on existing workspaces.
+The mapping check only runs when at least one workspace needs uploading. If every workspace already has all of its expected tables (and `force` is false), the script returns early, so `mapping_failures.txt` is empty even though nothing was checked. To make this visible, the script also writes `mapping_check_status.txt` (`ran` or `skipped`) as a task output. `CheckMappingFailures` (which runs `check_mapping_failures.py`) reads it and logs to stderr either `Mapping check ran ...` or a WARNING that the check was **skipped**, so an empty failures file is never mistaken for a clean check. Rerun with `force = true` to run the mapping check on existing workspaces.
 
 ---
 
