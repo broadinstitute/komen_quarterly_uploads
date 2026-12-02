@@ -1,6 +1,7 @@
 """Utilities for building and normalizing Terra table data from CSV rows."""
 
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -42,10 +43,70 @@ def get_model_for_filename(filename: str):
     return CSV_SCHEMA_MAP.get(filename)
 
 
+# Individuals aged this many years or older have their age / birth year masked.
+MASKING_AGE_THRESHOLD = 90
+MASKED_AGE_VALUE = f">{MASKING_AGE_THRESHOLD - 1}"
+
+# CSV filename -> columns holding an age that must be masked for individuals 90 and older.
+AGE_COLUMNS_TO_MASK: dict[str, tuple[str, ...]] = {
+    "demographics.csv": ("age_at_diagnosis",),
+    "family_history_biological_father.csv": ("father_death_age",),
+    "family_history_biological_mother.csv": ("mother_death_age",),
+    "family_history_biological_siblings.csv": ("sibling_death_age",),
+}
+
+# CSV filename -> columns holding a birth year that must be masked for individuals born too long ago.
+BIRTH_YEAR_COLUMNS_TO_MASK: dict[str, tuple[str, ...]] = {
+    "demographics.csv": ("birth_year",),
+    "patient_profile_eligibility.csv": ("date_of_birth",),
+}
+
+
+def mask_age(value: object) -> object:
+    """Return ">89" if value is an age of 90 or older; otherwise return value unchanged."""
+    if value is None:
+        return value
+    try:
+        age = float(str(value).strip())
+    except ValueError:
+        return value
+    return MASKED_AGE_VALUE if age >= MASKING_AGE_THRESHOLD else value
+
+
+def get_birth_year_cutoff(current_year: Optional[int] = None) -> int:
+    """Earliest unmasked birth year, e.g. 1937 in 2026 (current year minus 89)."""
+    current_year = current_year or datetime.now().year
+    return current_year - (MASKING_AGE_THRESHOLD - 1)
+
+
+def mask_birth_year(value: object, current_year: Optional[int] = None) -> object:
+    """Return "<{cutoff}" if value is a birth year before the cutoff year; otherwise return value unchanged."""
+    if value is None:
+        return value
+    try:
+        year = int(str(value).strip())
+    except ValueError:
+        return value
+    cutoff = get_birth_year_cutoff(current_year)
+    return f"<{cutoff}" if year < cutoff else value
+
+
+def mask_row_for_privacy(row: dict, filename: str) -> dict:
+    """Mask ages and birth years of individuals aged 90+ in the columns configured for this CSV."""
+    row = dict(row)
+    for column in AGE_COLUMNS_TO_MASK.get(filename, ()):
+        if column in row:
+            row[column] = mask_age(row[column])
+    for column in BIRTH_YEAR_COLUMNS_TO_MASK.get(filename, ()):
+        if column in row:
+            row[column] = mask_birth_year(row[column])
+    return row
+
+
 def normalize_row_for_table_upload(row: dict, filename: str) -> dict:
-    """Validate and coerce a CSV row using the schema mapped to the filename."""
+    """Validate and coerce a CSV row using the schema mapped to the filename, masking ages 90+."""
     model = get_model_for_filename(filename)
-    return model(**row).model_dump(mode="python")
+    return mask_row_for_privacy(row=model(**row).model_dump(mode="python"), filename=filename)
 
 
 def convert_csv_rows_to_table_data(

@@ -18,7 +18,7 @@ from constants import (
 )
 from csv_schemas import MAIN_ONLY_CSVS
 from models.data_models import DatasetInfo, SubDatasetInfo
-from transformation.table_data_utils import format_row_id, get_table_id_column
+from transformation.table_data_utils import format_row_id, get_table_id_column, mask_age, mask_birth_year
 
 # Matches the dynamic metadata filename, e.g. researcher_id_62_project_id_115_metadata.csv
 _METADATA_FILE_PATTERN = re.compile(r"researcher_id_\d+_project_id_\d+_metadata\.csv$")
@@ -321,8 +321,8 @@ def create_calculated_age_diagnosis_table_data(file_contents_map: dict[str, list
                     table_id: format_row_id(row_counter),
                     "patient_id": patient_id,
                     "time_since_diagnosis": str(current_year - year_of_diagnosis),
-                    "age_at_diagnosis": str(year_of_diagnosis - year_of_birth),
-                    "current_age": str(current_year - year_of_birth),
+                    "age_at_diagnosis": mask_age(str(year_of_diagnosis - year_of_birth)),
+                    "current_age": mask_age(str(current_year - year_of_birth)),
                 }
             )
             row_counter += 1
