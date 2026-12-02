@@ -31,7 +31,9 @@ from constants import (
     MAIN,
     SUB,
     ALL,
-    VIEW_DATA_NOTEBOOK_FILE
+    VIEW_DATA_NOTEBOOK_FILE,
+    MAPPING_CHECK_RAN,
+    MAPPING_CHECK_SKIPPED,
 )
 from csv_schemas import MAIN_ONLY_CSVS
 from models.data_models import DatasetInfo
@@ -61,6 +63,18 @@ logging.basicConfig(
 # mapping failures are recorded to. Declared as a WDL task output and read back by
 # CheckMappingFailures, which fails the workflow run if this file is non-empty.
 MAPPING_FAILURES_FILENAME = "mapping_failures.txt"
+
+# Relative filename recording whether the mapping check actually ran this time. Holds a single
+# word: MAPPING_CHECK_RAN or MAPPING_CHECK_SKIPPED (skipped when every workspace already has all
+# its tables). Declared as a WDL task output so CheckMappingFailures (check_mapping_failures.py)
+# can log which case happened, since an empty MAPPING_FAILURES_FILENAME looks the same either way.
+MAPPING_CHECK_STATUS_FILENAME = "mapping_check_status.txt"
+
+
+def write_mapping_check_status(status: str) -> None:
+    """Write MAPPING_CHECK_RAN or MAPPING_CHECK_SKIPPED to MAPPING_CHECK_STATUS_FILENAME."""
+    with open(MAPPING_CHECK_STATUS_FILENAME, "w") as f:
+        f.write(f"{status}\n")
 
 
 def get_args() -> Namespace:
@@ -633,9 +647,10 @@ def main():
             "mapping_failures.txt will be empty, so CheckMappingFailures will pass even if mapping "
             "failures exist. Rerun with --force to re-run the mapping check."
         )
-        # The WDL declares MAPPING_FAILURES_FILENAME as a task output, so it must exist even
-        # when we return early (no mapping was attempted, so it is empty).
+        # The WDL declares both files as task outputs, so they must exist even when we return
+        # early (no mapping was attempted, so the failures file is empty).
         open(MAPPING_FAILURES_FILENAME, "w").close()
+        write_mapping_check_status(MAPPING_CHECK_SKIPPED)
         leave_created_workspaces(
             main_workspace=main_workspace_terra_obj,
             sub_workspaces=sub_workspaces,
@@ -789,6 +804,7 @@ def main():
         for failure in mapping_failures:
             logging.error(f"MAPPING FAILURE: {failure}")
             f.write(f"{failure}\n")
+    write_mapping_check_status(MAPPING_CHECK_RAN)
 
     if mapping_failures:
         logging.error(

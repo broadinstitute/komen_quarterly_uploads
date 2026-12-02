@@ -69,6 +69,7 @@ workflow IngestKomenSamples {
 	call CheckMappingFailures {
 		input:
 			mapping_failures_file = CreateWorkspacesAndUploadMetadata.mapping_failures_file,
+			mapping_check_status_file = CreateWorkspacesAndUploadMetadata.mapping_check_status_file,
 			upload_questionnaire_summary_done = UploadQuestionnaireSummary.done,
 			docker_name = docker_name
 	}
@@ -108,6 +109,9 @@ task CreateWorkspacesAndUploadMetadata {
 	output {
 		Boolean done = true
 		File mapping_failures_file = "mapping_failures.txt"
+		# "ran" or "skipped" — skipped when every workspace already had all its tables, in which
+		# case mapping_failures_file is empty without any check having happened.
+		File mapping_check_status_file = "mapping_check_status.txt"
 	}
 
 	runtime {
@@ -183,19 +187,21 @@ task UploadQuestionnaireSummary {
 task CheckMappingFailures {
 	input {
 		File mapping_failures_file
+		# "ran" or "skipped" — lets this task say whether an empty mapping_failures_file means
+		# "checked, nothing found" or "check never ran".
+		File mapping_check_status_file
 		# Unused in the command below — only accepted so the workflow-level call site can wire
 		# it in to force this task to run after UploadQuestionnaireSummary (see call site comment).
 		Boolean upload_questionnaire_summary_done
 		String docker_name
 	}
 
+	# check_mapping_failures.py logs (to stderr) whether the mapping check ran or was skipped,
+	# logs each recorded failure, and exits non-zero if there were any.
 	command <<<
-		if [ -s "~{mapping_failures_file}" ]; then
-			echo "CreateWorkspacesAndUploadMetadata recorded participant/researcher mapping failures:" >&2
-			cat "~{mapping_failures_file}" >&2
-			exit 1
-		fi
-		echo "No mapping failures recorded."
+		python /app/check_mapping_failures.py \
+			--mapping_failures_file ~{mapping_failures_file} \
+			--mapping_check_status_file ~{mapping_check_status_file}
 	>>>
 
 	runtime {
