@@ -69,6 +69,7 @@ workflow IngestKomenSamples {
 	call CheckMappingFailures {
 		input:
 			mapping_failures_file = CreateWorkspacesAndUploadMetadata.mapping_failures_file,
+			mapping_check_status_file = CreateWorkspacesAndUploadMetadata.mapping_check_status_file,
 			upload_questionnaire_summary_done = UploadQuestionnaireSummary.done,
 			docker_name = docker_name
 	}
@@ -108,6 +109,9 @@ task CreateWorkspacesAndUploadMetadata {
 	output {
 		Boolean done = true
 		File mapping_failures_file = "mapping_failures.txt"
+		# "ran" or "skipped" — skipped when every workspace already had all its tables, in which
+		# case mapping_failures_file is empty without any check having happened.
+		File mapping_check_status_file = "mapping_check_status.txt"
 	}
 
 	runtime {
@@ -183,19 +187,50 @@ task UploadQuestionnaireSummary {
 task CheckMappingFailures {
 	input {
 		File mapping_failures_file
+		# "ran" or "skipped" — lets this task say whether an empty mapping_failures_file means
+		# "checked, nothing found" or "check never ran".
+		File mapping_check_status_file
 		# Unused in the command below — only accepted so the workflow-level call site can wire
 		# it in to force this task to run after UploadQuestionnaireSummary (see call site comment).
 		Boolean upload_questionnaire_summary_done
 		String docker_name
 	}
 
+	# Uses Python logging (which writes to stderr) so every outcome shows up in this task's stderr.
 	command <<<
-		if [ -s "~{mapping_failures_file}" ]; then
-			echo "CreateWorkspacesAndUploadMetadata recorded participant/researcher mapping failures:" >&2
-			cat "~{mapping_failures_file}" >&2
-			exit 1
-		fi
-		echo "No mapping failures recorded."
+		python - <<'EOF'
+import logging
+import sys
+
+logging.basicConfig(format="%(levelname)s: %(asctime)s : %(message)s", level=logging.INFO)
+
+with open("~{mapping_check_status_file}") as f:
+    status = f.read().strip()
+with open("~{mapping_failures_file}") as f:
+    failures = [line.rstrip("\n") for line in f if line.strip()]
+
+if status == "skipped":
+    logging.warning(
+        "Mapping check was SKIPPED: CreateWorkspacesAndUploadMetadata found every workspace already "
+        "had all its tables, so no onyx/researcher mapping was checked. Passing, but mapping failures "
+        "may still exist. Rerun with force = true to run the mapping check."
+    )
+elif status == "ran":
+    logging.info("Mapping check ran in CreateWorkspacesAndUploadMetadata.")
+else:
+    logging.warning(f"Unexpected mapping check status {status!r} in ~{mapping_check_status_file}")
+
+if failures:
+    logging.error(
+        f"CreateWorkspacesAndUploadMetadata recorded {len(failures)} participant/researcher mapping failure(s):"
+    )
+    for failure in failures:
+        logging.error(failure)
+    sys.exit(1)
+
+if status == "ran":
+    logging.info("No mapping failures recorded.")
+EOF
 	>>>
 
 	runtime {

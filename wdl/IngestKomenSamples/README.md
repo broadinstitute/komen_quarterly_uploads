@@ -66,6 +66,10 @@ Check `questionnaire_manifest.csv` and the underlying CSV schemas for column nam
 
 Instead, the script now records mapping failures to `mapping_failures.txt` (always written, even when empty) and logs each one, but no longer fails the task for this reason — all other failure modes (schema validation, participant validation, etc., which happen earlier and before any workspace exists) still fail the task normally. A final `CheckMappingFailures` task — which depends on `CreateWorkspacesAndUploadMetadata.mapping_failures_file` and (to force it to run last) `UploadQuestionnaireSummary`'s completion — reads that file and is what actually fails the workflow run if it's non-empty, so the original issue still surfaces to you without having blocked anything.
 
+### Skipped mapping checks
+
+The mapping check only runs when at least one workspace needs uploading. If every workspace already has all of its expected tables (and `force` is false), the script returns early, so `mapping_failures.txt` is empty even though nothing was checked. To make this visible, the script also writes `mapping_check_status.txt` (`ran` or `skipped`) as a task output. `CheckMappingFailures` reads it and logs to stderr either `Mapping check ran ...` or a WARNING that the check was **skipped**, so an empty failures file is never mistaken for a clean check. Rerun with `force = true` to run the mapping check on existing workspaces.
+
 ---
 
 ## GCS Bucket Layout
@@ -196,5 +200,5 @@ The main workspace receives a master sequencing files table covering all main pa
 - Researchers with genomics file access are added to the `Genomics-Files-Access` Terra group
 
 ### 9. Mapping failure reporting
-If any participant ID is not found in `onyx_mapping.csv`, or any researcher ID is not found in `all_researchers.csv`, these are collected and written to `mapping_failures.txt` (one per line, and always written even if empty) with each failure also logged individually. This does not fail the script — see "Why a `CreateWorkspacesAndUploadMetadata` mapping failure doesn't block anything else" above for why, and how the failure still surfaces to you via `CheckMappingFailures`.
+If any participant ID is not found in `onyx_mapping.csv`, or any researcher ID is not found in `all_researchers.csv`, these are collected and written to `mapping_failures.txt` (one per line, and always written even if empty) with each failure also logged individually. This does not fail the script — see "Why a `CreateWorkspacesAndUploadMetadata` mapping failure doesn't block anything else" above for why, and how the failure still surfaces to you via `CheckMappingFailures`. `mapping_check_status.txt` records whether this check ran or was skipped because every workspace already had all its tables (see "Skipped mapping checks" above).
 
