@@ -628,6 +628,11 @@ def main():
 
     if not any_workspace_needs_upload:
         logging.info("All workspaces already have all expected tables — nothing to upload.")
+        logging.warning(
+            "Skipping onyx/researcher mapping check because all workspaces and tables already exist. "
+            "mapping_failures.txt will be empty, so CheckMappingFailures will pass even if mapping "
+            "failures exist. Rerun with --force to re-run the mapping check."
+        )
         # The WDL declares MAPPING_FAILURES_FILENAME as a task output, so it must exist even
         # when we return early (no mapping was attempted, so it is empty).
         open(MAPPING_FAILURES_FILENAME, "w").close()
